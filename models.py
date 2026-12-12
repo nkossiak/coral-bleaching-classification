@@ -28,9 +28,9 @@ def build_small_cnn():
 
 
 def build_resnet18():
-    #Load the ImageNet weights
+    #Load ImageNet weights
     model = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
 
-    #Swap the last layer for our 2 coral classes
+    #Swap last layer for our 2 coral classes
     model.fc = nn.Linear(model.fc.in_features, 2)
     return model
