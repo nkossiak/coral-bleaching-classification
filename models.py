@@ -1,4 +1,5 @@
 from torch import nn
+from torchvision.models import ResNet18_Weights, resnet18
 
 
 #Same CNN for baseline + augmentation, each call starts fresh
@@ -24,3 +25,12 @@ def build_small_cnn():
         nn.Flatten(),
         nn.Linear(64, 2), #Output 2 class scores
     )
+
+
+def build_resnet18():
+    #Load the ImageNet weights
+    model = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
+
+    #Swap the last layer for our 2 coral classes
+    model.fc = nn.Linear(model.fc.in_features, 2)
+    return model
