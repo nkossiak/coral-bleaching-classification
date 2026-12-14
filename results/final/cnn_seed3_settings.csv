@@ -1,0 +1,2 @@
+model,learning_rate,batch_size,epochs,seed,optimizer,weight_decay,runtime_seconds
+cnn,0.001,32,15,3,AdamW,0.01,126.79238189989701
