@@ -2,9 +2,9 @@ from torchvision import transforms
 
 
 def build_transforms(model_name, split):
-    steps = [transforms.Resize((224, 224))]
+    steps = []
 
-    #Flip + rotate only the augmented CNN's training images
+    #Flip + rotate: augmented CNN
     if model_name == "cnn_aug" and split == "train":
         steps += [
             transforms.RandomHorizontalFlip(p=0.5),
