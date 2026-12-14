@@ -1,0 +1,2 @@
+model,learning_rate,batch_size,epochs,seed,optimizer,weight_decay,runtime_seconds
+resnet18,0.0003,32,15,0,AdamW,0.01,139.3497018998023

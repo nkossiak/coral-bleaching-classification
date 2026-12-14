@@ -1,0 +1,4 @@
+model,learning_rate,batch_size,epochs,tuning_seed
+cnn,0.001,32,15,0
+cnn_aug,0.001,32,15,0
+resnet18,0.0003,32,15,0
