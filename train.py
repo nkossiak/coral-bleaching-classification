@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from PIL import Image
 
 import torch
@@ -52,12 +54,13 @@ def build_loader(model_name, split, batch_size=32):
     return DataLoader(images, batch_size=batch_size, shuffle=(split == "train"))
 
 
-#One pass through the images, return loss + accuracy
+#One pass through the images, return loss, accuracy + macro F1
 def run_epoch(model, loader, loss_fn, optimizer=None):
     training = optimizer is not None
     model.train(training)
     device = next(model.parameters()).device
     total_loss = 0.0
+    confusion = torch.zeros((2, 2), dtype=torch.long, device=device)
     correct = 0
     total = 0
 
@@ -76,25 +79,49 @@ def run_epoch(model, loader, loss_fn, optimizer=None):
                 optimizer.step()
 
         total_loss += loss.item() * len(labels)
-        correct += (scores.argmax(dim=1) == labels).sum().item()
+        predictions = scores.argmax(dim=1)
+        correct += (predictions == labels).sum().item()
+
+        #Rows = actual class, columns = prediction
+        for actual in (0, 1):
+            for predicted in (0, 1):
+                confusion[actual, predicted] += (
+                    (labels == actual) & (predictions == predicted)
+                ).sum()
         total += len(labels)
 
     if total == 0:
         raise ValueError("No images in this loader")
-    return total_loss / total, correct / total
+    #Average F1 for healthy + bleached coral
+    correct_per_class = confusion.diag()
+    actual_per_class = confusion.sum(dim=1)
+    predicted_per_class = confusion.sum(dim=0)
+    class_f1 = 2 * correct_per_class / (actual_per_class + predicted_per_class).clamp(min=1)
+    return total_loss / total, correct / total, class_f1.mean().item()
 
 
 #Train, check validation, save progress each epoch
 def train_model(model, train_loader, val_loader, epochs, learning_rate, log_path):
+    if epochs < 1:
+        raise ValueError("Train for at least one epoch")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = model.to(device)
     loss_fn = nn.CrossEntropyLoss()
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
     history = []
+    log_path = Path(log_path)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    weights_path = log_path.with_name(log_path.stem + "_best.pt")
+    best_f1 = -1.0
 
     for epoch in range(1, epochs + 1):
-        train_loss, train_accuracy = run_epoch(model, train_loader, loss_fn, optimizer)
-        val_loss, val_accuracy = run_epoch(model, val_loader, loss_fn)
+        train_loss, train_accuracy, _ = run_epoch(model, train_loader, loss_fn, optimizer)
+        val_loss, val_accuracy, val_f1 = run_epoch(model, val_loader, loss_fn)
+
+        #Keep the weights with the best validation F1
+        if val_f1 > best_f1:
+            best_f1 = val_f1
+            torch.save(model.state_dict(), weights_path)
 
         #Save a row each epoch so we can plot it later
         row = {
@@ -103,6 +130,7 @@ def train_model(model, train_loader, val_loader, epochs, learning_rate, log_path
             "train_accuracy": train_accuracy,
             "val_loss": val_loss,
             "val_accuracy": val_accuracy,
+            "val_macro_f1": val_f1,
         }
         history.append(row)
         #Brandon's CSV helper from common.py
@@ -110,8 +138,11 @@ def train_model(model, train_loader, val_loader, epochs, learning_rate, log_path
         print(
             f"Epoch {epoch}/{epochs} | "
             f"train loss {train_loss:.4f}, accuracy {train_accuracy:.4f} | "
-            f"val loss {val_loss:.4f}, accuracy {val_accuracy:.4f}",
+            f"val loss {val_loss:.4f}, accuracy {val_accuracy:.4f}, F1 {val_f1:.4f}",
             flush=True,
         )
 
+    #Use the best version for predictions
+    model.load_state_dict(torch.load(weights_path, map_location=device, weights_only=True))
+    model.eval()
     return history
