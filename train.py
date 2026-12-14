@@ -1,3 +1,5 @@
+import argparse
+
 from pathlib import Path
 from time import perf_counter
 
@@ -8,7 +10,9 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 
-from common import DATA_DIR, SPLIT_DIR, read_csv, write_csv
+from check_splits import check_splits
+from common import DATA_DIR, RESULTS_DIR, SPLIT_DIR, read_csv, write_csv
+from models import build_resnet18, build_small_cnn
 
 
 #Prep images for each model + split
@@ -171,3 +175,79 @@ def train_model(
     settings_path = log_path.with_name(log_path.stem + "_settings.csv")
     write_csv(settings_path, [settings], list(settings))
     return history
+
+
+#Try 2 learning rates per model, choose using validation only
+def tune_models(epochs=15, batch_size=32):
+    check_splits(images=True)
+    seed = 0
+    cnn_rates = (0.001, 0.0003)
+    rates = {
+        "cnn": cnn_rates,
+        "cnn_aug": cnn_rates,
+        "resnet18": (0.0003, 0.0001),
+    }
+    builders = {
+        "cnn": build_small_cnn,
+        "cnn_aug": build_small_cnn,
+        "resnet18": build_resnet18,
+    }
+    trials = []
+    scores = {}
+    output_dir = RESULTS_DIR / "tuning"
+
+    for name, build_model in builders.items():
+        scores[name] = {}
+        for learning_rate in rates[name]:
+            #Same starting seed for each tuning run
+            torch.manual_seed(seed)
+            model = build_model()
+            train_loader = build_loader(name, "train", batch_size)
+            val_loader = build_loader(name, "val", batch_size)
+            log_path = output_dir / f"{name}_lr{learning_rate}_seed{seed}.csv"
+            history = train_model(
+                model, train_loader, val_loader, epochs, learning_rate,
+                log_path, name, seed,
+            )
+            best_f1 = max(row["val_macro_f1"] for row in history)
+            scores[name][learning_rate] = best_f1
+            trial = {
+                "model": name,
+                "learning_rate": learning_rate,
+                "val_macro_f1": best_f1,
+            }
+            trials.append(trial)
+            write_csv(output_dir / "trials.csv", trials, list(trial))
+
+    #Pick one shared rate for both CNNs so we can compare augmentation
+    best_cnn_rate = max(
+        cnn_rates,
+        key=lambda rate: (scores["cnn"][rate] + scores["cnn_aug"][rate]) / 2,
+    )
+    best_resnet_rate = max(scores["resnet18"], key=scores["resnet18"].get)
+    chosen_rates = {
+        "cnn": best_cnn_rate,
+        "cnn_aug": best_cnn_rate,
+        "resnet18": best_resnet_rate,
+    }
+    selected = []
+    for name, learning_rate in chosen_rates.items():
+        selected.append({
+            "model": name,
+            "learning_rate": learning_rate,
+            "batch_size": batch_size,
+            "epochs": epochs,
+            "tuning_seed": seed,
+        })
+        print(f"Selected {name}: learning rate {learning_rate}", flush=True)
+    write_csv(output_dir / "selected_settings.csv", selected, list(selected[0]))
+    return selected
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Run our coral model experiments")
+    parser.add_argument("action", choices=["tune"])
+    parser.add_argument("--epochs", type=int, default=15)
+    parser.add_argument("--batch-size", type=int, default=32)
+    args = parser.parse_args()
+    tune_models(epochs=args.epochs, batch_size=args.batch_size)
