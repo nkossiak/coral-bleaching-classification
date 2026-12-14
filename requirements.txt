@@ -1,18 +1,10 @@
-# Python 3.10 or newer
-# Install with: pip install -r requirements.txt
+# Python 3.12, NVIDIA CUDA 12.8 build
+--extra-index-url https://download.pytorch.org/whl/cu128
 
-# Data, splits, scoring and error review
-numpy
-pandas
-matplotlib
-pillow
-huggingface_hub
-
-# Models and training (models.py)
-# For an NVIDIA GPU, install the CUDA build first, following https://pytorch.org/get-started/locally/
-torch
-torchvision
-
-# Tests only
-scikit-learn
-pytest
+numpy==2.5.4
+pandas==3.0.1
+matplotlib==3.10.8
+Pillow==13.0.0
+huggingface_hub==0.36.0
+torch==2.8.0+cu128
+torchvision==0.23.0+cu128
