@@ -1,8 +1,11 @@
+from PIL import Image
+
 import torch
 from torch import nn
+from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 
-from common import write_csv
+from common import DATA_DIR, SPLIT_DIR, read_csv, write_csv
 
 
 #Prep images for each model + split
@@ -25,6 +28,28 @@ def build_transforms(model_name, split):
         ),
     ]
     return transforms.Compose(steps)
+
+
+#Read one image + its label from Brandon's CSV
+class CoralImages(Dataset):
+    def __init__(self, model_name, split):
+        self.rows = read_csv(SPLIT_DIR / f"{split}.csv")
+        self.transform = build_transforms(model_name, split)
+
+    def __len__(self):
+        return len(self.rows)
+
+    def __getitem__(self, index):
+        row = self.rows[index]
+        with Image.open(DATA_DIR / row["path"]) as image:
+            image = self.transform(image.convert("RGB"))
+        return image, int(row["label"])
+
+
+#Group images into batches, shuffle training only
+def build_loader(model_name, split, batch_size=32):
+    images = CoralImages(model_name, split)
+    return DataLoader(images, batch_size=batch_size, shuffle=(split == "train"))
 
 
 #One pass through the images, return loss + accuracy
