@@ -123,20 +123,25 @@ def predict_models():
             )
             model.eval()
             predictions = []
+            probabilities = []
 
             #Just predict, no weight updates
             with torch.no_grad():
                 for images, _ in loader:
                     scores = model(images.to(device))
                     predictions.extend(scores.argmax(dim=1).cpu().tolist())
+                    probabilities.extend(scores.softmax(dim=1)[:, 1].cpu().tolist())
 
             #Test loader keeps Brandon's CSV order
             rows = []
-            for image, prediction in zip(loader.dataset.rows, predictions, strict=True):
+            for image, prediction, probability in zip(
+                loader.dataset.rows, predictions, probabilities, strict=True
+            ):
                 rows.append({
                     "path": image["path"],
                     "label": int(image["label"]),
                     "prediction": prediction,
+                    "prob_bleached": probability,
                     "model": name,
                     "seed": seed,
                 })
