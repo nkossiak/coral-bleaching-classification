@@ -1,10 +1,8 @@
 # Coral bleaching classification
 
-Compare a small CNN, the same CNN with augmentation, and pretrained ResNet18 on 5,000 NOAA coral image patches.
+We compare a small CNN, that CNN with augmentation, and pretrained ResNet18 on 5,000 NOAA coral images.
 
-## Reproduce the experiment
-
-Run these commands from the repository root on Windows PowerShell with Python 3.12 and an NVIDIA GPU. The dataset download needs internet access. The version of the NOAA dataset is fixed in `common.py`. Training uses the GPU when CUDA is available and otherwise runs on the CPU.
+Run these from the repo folder in PowerShell (Python 3.12, NVIDIA GPU):
 
 ```powershell
 py -3.12 -m venv .venv
@@ -19,6 +17,4 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe review_errors.py
 ```
 
-`make_splits.py` writes the 3,500 / 750 / 750 site-separated split lists. `tune` tries two learning rates per model using seed 0 and saves the chosen rates in `results/tuning/selected_settings.csv`. `train` uses those settings for seeds 1, 2, and 3, saving the best validation weights and learning curves under `results/final/`. `predict` uses those nine checkpoints to write `predictions/<model>_seed<n>.csv`, including `prob_bleached`. `evaluate.py` writes the test scores, paired site-bootstrap intervals, and plots to `results/`. `review_errors.py` writes contact sheets and `results/errors/misclassified.csv`; add review notes to that CSV by hand.
-
-The split lists, original prediction CSVs, and training logs are also committed, so `evaluate.py` can be rerun without training. The model checkpoints are local outputs and must be regenerated with `tune` and `train` for a fresh prediction run. GPU results may differ slightly across machines even with the same seeds.
+The dataset version and seeds are fixed in the code. Scores and plots go in `results/`. The saved prediction CSVs are already in `predictions/`, so you can run `evaluate.py` on its own. To make new predictions, run training first; model weights are not in GitHub.
