@@ -1,4 +1,5 @@
 from pathlib import Path
+from time import perf_counter
 
 from PIL import Image
 
@@ -101,7 +102,9 @@ def run_epoch(model, loader, loss_fn, optimizer=None):
 
 
 #Train, check validation, save progress each epoch
-def train_model(model, train_loader, val_loader, epochs, learning_rate, log_path):
+def train_model(
+    model, train_loader, val_loader, epochs, learning_rate, log_path, model_name, seed
+):
     if epochs < 1:
         raise ValueError("Train for at least one epoch")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -113,6 +116,11 @@ def train_model(model, train_loader, val_loader, epochs, learning_rate, log_path
     log_path.parent.mkdir(parents=True, exist_ok=True)
     weights_path = log_path.with_name(log_path.stem + "_best.pt")
     best_f1 = -1.0
+
+    #Wait for the GPU, then start the timer
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    start = perf_counter()
 
     for epoch in range(1, epochs + 1):
         train_loss, train_accuracy, _ = run_epoch(model, train_loader, loss_fn, optimizer)
@@ -145,4 +153,21 @@ def train_model(model, train_loader, val_loader, epochs, learning_rate, log_path
     #Use the best version for predictions
     model.load_state_dict(torch.load(weights_path, map_location=device, weights_only=True))
     model.eval()
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    runtime = perf_counter() - start
+
+    #One small settings file for this run
+    settings = {
+        "model": model_name,
+        "learning_rate": learning_rate,
+        "batch_size": train_loader.batch_size,
+        "epochs": epochs,
+        "seed": seed,
+        "optimizer": "AdamW",
+        "weight_decay": optimizer.param_groups[0]["weight_decay"],
+        "runtime_seconds": runtime,
+    }
+    settings_path = log_path.with_name(log_path.stem + "_settings.csv")
+    write_csv(settings_path, [settings], list(settings))
     return history
