@@ -5,6 +5,7 @@ from torchvision import transforms
 from common import write_csv
 
 
+#Prep images for each model + split
 def build_transforms(model_name, split):
     steps = []
 
@@ -26,6 +27,7 @@ def build_transforms(model_name, split):
     return transforms.Compose(steps)
 
 
+#One pass through the images, return loss + accuracy
 def run_epoch(model, loader, loss_fn, optimizer=None):
     training = optimizer is not None
     model.train(training)
@@ -57,6 +59,7 @@ def run_epoch(model, loader, loss_fn, optimizer=None):
     return total_loss / total, correct / total
 
 
+#Train, check validation, save progress each epoch
 def train_model(model, train_loader, val_loader, epochs, learning_rate, log_path):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = model.to(device)
