@@ -1,0 +1,18 @@
+# Python 3.10 or newer
+# Install with: pip install -r requirements.txt
+
+# Data, splits, scoring and error review
+numpy
+pandas
+matplotlib
+pillow
+huggingface_hub
+
+# Models and training (models.py)
+# For an NVIDIA GPU, install the CUDA build first, following https://pytorch.org/get-started/locally/
+torch
+torchvision
+
+# Tests only
+scikit-learn
+pytest
