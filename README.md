@@ -17,4 +17,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe review_errors.py
 ```
 
-The dataset version and seeds are fixed in the code. Scores and plots go in `results/`. The saved prediction CSVs are already in `predictions/`, so you can run `evaluate.py` on its own. To make new predictions, run training first; model weights are not in GitHub.
+The dataset version and seeds are fixed in the code. 
+Scores and plots go in `results/`. 
+The saved prediction CSVs are already in `predictions/`, so run `evaluate.py` on its own. 
+To make new predictions, run training first. (Model weights are not in GitHub)
