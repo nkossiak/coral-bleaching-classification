@@ -77,6 +77,7 @@ def train_model(model, train_loader, val_loader, epochs, learning_rate, log_path
             "val_accuracy": val_accuracy,
         }
         history.append(row)
+        #Brandon's CSV helper from common.py
         write_csv(log_path, history, list(row))
         print(
             f"Epoch {epoch}/{epochs} | "
