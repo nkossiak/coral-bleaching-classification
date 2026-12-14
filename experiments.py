@@ -3,7 +3,7 @@ import argparse
 import torch
 
 from check_splits import check_splits
-from common import RESULTS_DIR, read_csv, write_csv
+from common import PRED_DIR, RESULTS_DIR, read_csv, write_csv
 from models import build_resnet18, build_small_cnn
 from train import build_loader, train_model
 
@@ -101,13 +101,59 @@ def train_models():
             )
 
 
+#Use each run's best weights on the same test images
+def predict_models():
+    check_splits(images=True)
+    settings = read_csv(RESULTS_DIR / "tuning" / "selected_settings.csv")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    builders = {
+        "cnn": build_small_cnn,
+        "cnn_aug": build_small_cnn,
+        "resnet18": build_resnet18,
+    }
+
+    for row in settings:
+        name = row["model"]
+        loader = build_loader(name, "test", int(row["batch_size"]))
+        for seed in (1, 2, 3):
+            weights_path = RESULTS_DIR / "final" / f"{name}_seed{seed}_best.pt"
+            model = builders[name]().to(device)
+            model.load_state_dict(
+                torch.load(weights_path, map_location=device, weights_only=True)
+            )
+            model.eval()
+            predictions = []
+
+            #Just predict, no weight updates
+            with torch.no_grad():
+                for images, _ in loader:
+                    scores = model(images.to(device))
+                    predictions.extend(scores.argmax(dim=1).cpu().tolist())
+
+            #Test loader keeps Brandon's CSV order
+            rows = []
+            for image, prediction in zip(loader.dataset.rows, predictions, strict=True):
+                rows.append({
+                    "path": image["path"],
+                    "label": int(image["label"]),
+                    "prediction": prediction,
+                    "model": name,
+                    "seed": seed,
+                })
+            output_path = PRED_DIR / f"{name}_seed{seed}.csv"
+            write_csv(output_path, rows, list(rows[0]))
+            print(f"Saved {len(rows)} predictions: {output_path.name}", flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run our coral model experiments")
-    parser.add_argument("action", choices=["tune", "train"])
+    parser.add_argument("action", choices=["tune", "train", "predict"])
     parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--batch-size", type=int, default=32)
     args = parser.parse_args()
     if args.action == "tune":
         tune_models(epochs=args.epochs, batch_size=args.batch_size)
-    else:
+    elif args.action == "train":
         train_models()
+    else:
+        predict_models()
