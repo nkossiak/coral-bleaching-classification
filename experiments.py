@@ -3,7 +3,7 @@ import argparse
 import torch
 
 from check_splits import check_splits
-from common import RESULTS_DIR, write_csv
+from common import RESULTS_DIR, read_csv, write_csv
 from models import build_resnet18, build_small_cnn
 from train import build_loader, train_model
 
@@ -75,10 +75,39 @@ def tune_models(epochs=15, batch_size=32):
     return selected
 
 
+#Train each model 3 times with the settings we chose
+def train_models():
+    check_splits(images=True)
+    settings = read_csv(RESULTS_DIR / "tuning" / "selected_settings.csv")
+    builders = {
+        "cnn": build_small_cnn,
+        "cnn_aug": build_small_cnn,
+        "resnet18": build_resnet18,
+    }
+
+    for row in settings:
+        name = row["model"]
+        for seed in (1, 2, 3):
+            #Fresh start each time, seed 0 was just for tuning
+            torch.manual_seed(seed)
+            model = builders[name]()
+            train_loader = build_loader(name, "train", int(row["batch_size"]))
+            val_loader = build_loader(name, "val", int(row["batch_size"]))
+            log_path = RESULTS_DIR / "final" / f"{name}_seed{seed}.csv"
+            print(f"Training {name}, seed {seed}", flush=True)
+            train_model(
+                model, train_loader, val_loader, int(row["epochs"]),
+                float(row["learning_rate"]), log_path, name, seed,
+            )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run our coral model experiments")
-    parser.add_argument("action", choices=["tune"])
+    parser.add_argument("action", choices=["tune", "train"])
     parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--batch-size", type=int, default=32)
     args = parser.parse_args()
-    tune_models(epochs=args.epochs, batch_size=args.batch_size)
+    if args.action == "tune":
+        tune_models(epochs=args.epochs, batch_size=args.batch_size)
+    else:
+        train_models()
